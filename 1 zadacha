@@ -1,0 +1,173 @@
+#include <iostream>
+#include <iomanip>
+#include <cmath>
+using namespace std;
+
+// Базовый класс Aircraft
+class Aircraft {
+protected:
+    double mass;    // масса в кг
+    double x, y, z; // координаты в м
+    double vx, vy, vz; // компоненты скорости в м/с
+
+public:
+    // Конструктор
+    Aircraft(double m, double startX, double startY, double startZ,
+             double startVx, double startVy, double startVz)
+        : mass(m), x(startX), y(startY), z(startZ),
+          vx(startVx), vy(startVy), vz(startVz) {}
+
+    // Обновление координат
+    virtual void updatePosition(double dt) {
+        x += vx * dt;
+        y += vy * dt;
+        z += vz * dt;
+    }
+
+    // Вывод статуса
+    virtual void printStatus() const {
+        cout << fixed << setprecision(2);
+        cout << "Koordinaty: (" << x << ", " << y << ", " << z << ") m | ";
+        cout << "Skorost': (" << vx << ", " << vy << ", " << vz << ") m/s | ";
+        cout << "Massa: " << mass << " kg" << endl;
+    }
+
+    // Виртуальный деструктор
+    virtual ~Aircraft() {
+        cout << "Ob'ekt Aircraft unichtozhen" << endl;
+    }
+};
+
+// Производный класс JetAircraft
+class JetAircraft : public Aircraft {
+private:
+    double thrust;      // сила тяги в Н
+    double Cd;          // коэффициент аэродинамического сопротивления
+    double S;           // площадь крыла в м²
+    double rho;         // плотность воздуха в кг/м³
+    double fuel;        // масса топлива в кг
+    const double g = 9.81; // ускорение свободного падения
+
+public:
+    // Конструктор
+    JetAircraft(double m, double startX, double startY, double startZ,
+                double startVx, double startVy, double startVz,
+                double thr, double cd, double s, double airDensity, double f)
+        : Aircraft(m, startX, startY, startZ, startVx, startVy, startVz),
+          thrust(thr), Cd(cd), S(s), rho(airDensity), fuel(f) {}
+
+    // Вычисление силы сопротивления
+    double computeDrag() const {
+        // Полная скорость
+        double v = sqrt(vx*vx + vy*vy + vz*vz);
+        return 0.5 * Cd * rho * S * v * v;
+    }
+
+    // Симуляция одного шага
+    void simulateStep(double dt) {
+        if (fuel <= 0) {
+            thrust = 0; // если топливо кончилось
+        }
+
+        // Вычисляем сопротивление
+        double drag = computeDrag();
+        
+        // Полная скорость
+        double v = sqrt(vx*vx + vy*vy + vz*vz);
+        
+        // Направляющие косинусы (если скорость не нулевая)
+        if (v > 0) {
+            // Ускорение от тяги (направлено по вектору скорости)
+            double ax_thrust = (thrust / mass) * (vx / v);
+            double ay_thrust = (thrust / mass) * (vy / v);
+            double az_thrust = (thrust / mass) * (vz / v);
+            
+            // Ускорение от сопротивления (противоположно скорости)
+            double ax_drag = -(drag / mass) * (vx / v);
+            double ay_drag = -(drag / mass) * (vy / v);
+            double az_drag = -(drag / mass) * (vz / v);
+            
+            // Ускорение от гравитации (только вниз по z)
+            double az_gravity = -g;
+            
+            // Суммарные ускорения
+            double ax_total = ax_thrust + ax_drag;
+            double ay_total = ay_thrust + ay_drag;
+            double az_total = az_thrust + az_drag + az_gravity;
+            
+            // Обновление скоростей
+            vx += ax_total * dt;
+            vy += ay_total * dt;
+            vz += az_total * dt;
+        } else {
+            // Если скорость нулевая, учитываем только гравитацию
+            vz -= g * dt;
+        }
+
+        // Обновление координат
+        updatePosition(dt);
+
+        // Расход топлива
+        if (fuel > 0) {
+            double fuelConsumed = 0.1 * thrust * dt / 1000; // упрощенная модель
+            fuel -= fuelConsumed;
+            if (fuel < 0) fuel = 0;
+        }
+    }
+
+    // Переопределение вывода статуса
+    void printStatus() const override {
+        cout << fixed << setprecision(2);
+        cout << "Reaktivnyj samolet:" << endl;
+        cout << "  Vysota (z): " << z << " m" << endl;
+        cout << "  Skorost': " << sqrt(vx*vx + vy*vy + vz*vz) << " m/s" << endl;
+        cout << "  Toplivo: " << fuel << " kg" << endl;
+        cout << "  Tyaga: " << thrust << " N" << endl;
+        cout << "  Soprotivlenie: " << computeDrag() << " N" << endl;
+        cout << string(40, '-') << endl;
+    }
+
+    // Проверка, есть ли еще топливо
+    bool hasFuel() const {
+        return fuel > 0;
+    }
+};
+
+int main() {
+    cout << "=== MODELIROVANIE POLETA REAKTIVNOGO SAMOLETA ===" << endl;
+    cout << endl;
+
+    // Создание реактивного самолета
+    // Параметры: масса, начальные координаты (x,y,z), начальные скорости (vx,vy,vz),
+    // тяга, коэффициент сопротивления, площадь крыла, плотность воздуха, топливо
+    JetAircraft jet(10000, 0, 0, 1000,  // масса 10т, начальная высота 1000м
+                    200, 0, 10,          // горизонтальная скорость 200 м/с, небольшая вертикальная
+                    50000,               // тяга 50000 Н
+                    0.02,                // коэффициент сопротивления
+                    50,                  // площадь крыла 50 м²
+                    1.225,               // плотность воздуха на уровне моря
+                    2000);               // 2000 кг топлива
+
+    double dt = 0.5; // шаг времени в секундах
+    double totalTime = 0;
+
+    // Симуляция полета
+    while (jet.hasFuel() && totalTime < 60) { // симулируем до 60 секунд или пока есть топливо
+        cout << "t = " << setw(5) << totalTime << " s:" << endl;
+        jet.printStatus();
+        
+        jet.simulateStep(dt);
+        totalTime += dt;
+        
+        // Пауза для удобства чтения
+        cout << endl;
+    }
+
+    // Финальный статус
+    cout << "=== KONEC SIMULYACII ===" << endl;
+    cout << "Obshchee vremya: " << totalTime << " s" << endl;
+    cout << "Final'nyj status:" << endl;
+    jet.printStatus();
+
+    return 0;
+}
